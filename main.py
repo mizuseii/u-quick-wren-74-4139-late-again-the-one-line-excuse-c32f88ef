@@ -15,8 +15,10 @@ Gate contract (from the competition kit, program/v1):
 - The text is a single line (no newline or carriage return characters),
   with no trailing newline.
 
-After writing, the file is read back as raw bytes and asserted
-byte-identical to the entry, so a failed or mangled write fails fast
+After writing, the file is read back twice: once as raw bytes, asserted
+byte-identical to the entry, and once decoded as UTF-8 text, asserted
+equal to the entry with the exact 99-character count and no trailing
+newline — so a failed, mangled, or newline-appended write fails fast
 instead of shipping a bad entry.
 
 Determinism contract:
@@ -49,6 +51,15 @@ def main() -> None:
     # Byte length differs from char length: the em dash is 3 bytes in UTF-8,
     # so 99 characters encode to 101 bytes. Assert against the encoding.
     assert len(written) == len(ENTRY.encode("utf-8")), "written byte length mismatch"
+
+    # Second read-back, decoded as UTF-8 text: catches a write that is
+    # byte-identical by accident of encoding but wrong as text, and pins
+    # the exact character count and the no-trailing-newline rule.
+    with open(OUTPUT_PATH, "r", encoding="utf-8", newline="") as f:
+        text = f.read()
+    assert text == ENTRY, "read-back text differs from the entry"
+    assert len(text) == 99, "entry must be 99 characters"
+    assert not text.endswith("\n"), "entry must have no trailing newline"
 
 
 if __name__ == "__main__":
